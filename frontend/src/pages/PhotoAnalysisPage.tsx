@@ -1,18 +1,22 @@
 import {
   Aperture,
-  Clock3,
   Focus,
   Grid3X3,
+  LoaderCircle,
   Palette,
   ScanSearch,
   Sparkles,
   SunMedium,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AnalysisResults } from '../components/AnalysisResults'
 import { ImageUploadPanel } from '../components/ImageUploadPanel'
 import { PageHeader } from '../components/PageHeader'
 import { useImageUpload } from '../hooks/useImageUpload'
+import { analyzePhoto } from '../services/analysis'
+import { ApiRequestError } from '../services/api'
+import type { ImageAnalysisResponse } from '../types/analysis'
 
 interface AnalysisModule {
   title: string
@@ -33,47 +37,104 @@ const analysisModules: AnalysisModule[] = [
   },
   {
     title: 'Lighting Analysis',
-    description: 'Exposure, contrast, highlights, and shadow behavior.',
+    description: 'Luminance, contrast, highlights, and shadow distribution.',
     icon: SunMedium,
   },
   {
     title: 'Color Analysis',
-    description: 'Palette, temperature, harmony, and color relationships.',
+    description: 'RGB channel and HSV saturation statistics.',
     icon: Palette,
   },
   {
     title: 'Image Quality',
-    description: 'Sharpness, noise, detail, and technical quality.',
+    description: 'Relative edge detail from variance of Laplacian.',
     icon: Focus,
   },
 ]
 
 export function PhotoAnalysisPage() {
   const { image, error, isLoading, selectImage, removeImage } = useImageUpload()
-  const [analysisRequested, setAnalysisRequested] = useState(false)
+  const [analysisResult, setAnalysisResult] =
+    useState<ImageAnalysisResponse | null>(null)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const analysisRequestRef = useRef(0)
+  const abortControllerRef = useRef<AbortController | null>(null)
+
+  const clearAnalysis = () => {
+    analysisRequestRef.current += 1
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+    setAnalysisResult(null)
+    setAnalysisError(null)
+    setIsAnalyzing(false)
+  }
 
   const handleSelect = async (file: File) => {
-    setAnalysisRequested(false)
+    clearAnalysis()
     await selectImage(file)
   }
 
   const handleRemove = () => {
-    setAnalysisRequested(false)
+    clearAnalysis()
     removeImage()
   }
 
-  const moduleStatus = !image
-    ? 'Awaiting photo'
-    : analysisRequested
-      ? 'Integration pending'
-      : 'Ready to analyze'
+  const handleAnalyze = async () => {
+    if (!image || isAnalyzing) return
+
+    const requestId = analysisRequestRef.current + 1
+    analysisRequestRef.current = requestId
+    const controller = new AbortController()
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = controller
+    setIsAnalyzing(true)
+    setAnalysisResult(null)
+    setAnalysisError(null)
+
+    try {
+      const result = await analyzePhoto(image.file, controller.signal)
+      if (requestId === analysisRequestRef.current) {
+        setAnalysisResult(result)
+      }
+    } catch (requestError: unknown) {
+      if (controller.signal.aborted) return
+      if (requestId === analysisRequestRef.current) {
+        setAnalysisError(
+          requestError instanceof ApiRequestError
+            ? requestError.message
+            : 'The image could not be analyzed. Check the backend connection and try again.',
+        )
+      }
+    } finally {
+      if (requestId === analysisRequestRef.current) {
+        setIsAnalyzing(false)
+        abortControllerRef.current = null
+      }
+    }
+  }
+
+  useEffect(() => {
+    return () => abortControllerRef.current?.abort()
+  }, [])
+
+  const getModuleStatus = (title: string) => {
+    if (!image) return 'Awaiting photo'
+    if (isAnalyzing) return 'Processing'
+    if (analysisResult) {
+      return title === 'Scene Recognition' || title === 'Composition Analysis'
+        ? 'AI phase pending'
+        : 'Measured'
+    }
+    return 'Ready to analyze'
+  }
 
   return (
     <div className="mx-auto max-w-[1560px]">
       <PageHeader
         eyebrow="Photo Analysis"
         title="Read the photograph, not just the pixels"
-        description="Upload one image to prepare a structured photography review. Your preview stays local in this phase."
+        description="Upload one image for objective OpenCV measurements and photographic EXIF inspection. Files are processed in memory and are not retained by the server."
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,0.7fr)]">
@@ -109,7 +170,7 @@ export function PhotoAnalysisPage() {
                   Analysis workspace
                 </h2>
                 <p className="mt-1.5 text-xs leading-5 text-muted">
-                  Modules remain empty until the AI service is connected.
+                  Objective measurements are computed locally by the backend.
                 </p>
               </div>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-hover">
@@ -135,7 +196,7 @@ export function PhotoAnalysisPage() {
                           {module.title}
                         </h3>
                         <span className="text-[10px] uppercase tracking-wider text-[#6f7179]">
-                          {moduleStatus}
+                          {getModuleStatus(module.title)}
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs leading-5 text-muted">
@@ -149,27 +210,41 @@ export function PhotoAnalysisPage() {
           </div>
 
           <div className="border-t border-line p-5 sm:p-6">
+            {analysisError && (
+              <div
+                className="mb-4 rounded-xl border border-rose-400/25 bg-rose-400/[0.06] px-3.5 py-3 text-xs leading-5 text-rose-200"
+                role="alert"
+              >
+                {analysisError}
+              </div>
+            )}
             <button
               type="button"
               className="pm-button-primary w-full"
-              disabled={!image || analysisRequested}
-              onClick={() => setAnalysisRequested(true)}
+              disabled={!image || isAnalyzing}
+              onClick={() => void handleAnalyze()}
             >
-              {analysisRequested ? <Clock3 size={16} /> : <Sparkles size={16} />}
-              {analysisRequested
-                ? 'Analyze Photo · Integration pending'
-                : 'Analyze Photo'}
+              {isAnalyzing ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : (
+                <Sparkles size={16} />
+              )}
+              {isAnalyzing ? 'Analyzing pixels & metadata…' : 'Analyze Photo'}
             </button>
             <p className="mt-3 text-center text-[11px] leading-5 text-[#777982]">
-              {analysisRequested
-                ? 'No request was sent. The analysis backend is not connected yet.'
-                : image
-                  ? 'Ready for a future analysis service. No result is generated locally.'
-                  : 'Upload a supported photo to enable analysis.'}
+              {isAnalyzing
+                ? 'Validating the image, reading EXIF, and computing OpenCV metrics.'
+                : analysisResult
+                  ? 'Analysis complete. Results below are computed from this image.'
+                  : image
+                    ? 'Ready for objective analysis. No AI commentary is generated.'
+                    : 'Upload a supported photo to enable analysis.'}
             </p>
           </div>
         </aside>
       </div>
+
+      {analysisResult && <AnalysisResults result={analysisResult} />}
     </div>
   )
 }
