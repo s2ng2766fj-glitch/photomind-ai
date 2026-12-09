@@ -1,6 +1,14 @@
 import pytest
 
-from app.services.image_analysis import ImageAnalysisError, analyze_image_bytes
+from io import BytesIO
+
+from PIL import Image
+
+from app.services.image_analysis import (
+    ImageAnalysisError,
+    analyze_image_bytes,
+    prepare_gemini_image,
+)
 from tests.image_factory import make_camera_exif, make_image_bytes
 
 
@@ -83,3 +91,18 @@ def test_decoded_pixel_safety_limit_is_checked_before_analysis(
         )
 
     assert exc_info.value.status_code == 413
+
+
+def test_gemini_image_copy_is_oriented_scaled_and_encoded_as_jpeg() -> None:
+    data = make_image_bytes(
+        "JPEG",
+        size=(2400, 1200),
+        exif=make_camera_exif(orientation=6),
+    )
+
+    prepared = prepare_gemini_image(data)
+
+    with Image.open(BytesIO(prepared)) as image:
+        assert image.format == "JPEG"
+        assert image.mode == "RGB"
+        assert image.size == (1024, 2048)

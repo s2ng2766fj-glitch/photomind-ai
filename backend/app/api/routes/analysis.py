@@ -16,7 +16,7 @@ SUPPORTED_MEDIA_TYPES = {
 READ_CHUNK_SIZE = 1024 * 1024
 
 
-async def _read_upload_with_limit(file: UploadFile, max_size_bytes: int) -> bytes:
+async def read_upload_with_limit(file: UploadFile, max_size_bytes: int) -> bytes:
     chunks: list[bytes] = []
     total_size = 0
 
@@ -51,7 +51,7 @@ async def analyze_photo(
     max_size_bytes = settings.max_upload_size_mb * 1024 * 1024
 
     try:
-        data = await _read_upload_with_limit(file, max_size_bytes)
+        data = await read_upload_with_limit(file, max_size_bytes)
         if not data:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

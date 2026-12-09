@@ -10,13 +10,14 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AICritiqueResults } from '../components/AICritiqueResults'
 import { AnalysisResults } from '../components/AnalysisResults'
 import { ImageUploadPanel } from '../components/ImageUploadPanel'
 import { PageHeader } from '../components/PageHeader'
 import { useImageUpload } from '../hooks/useImageUpload'
 import { analyzePhoto } from '../services/analysis'
 import { ApiRequestError } from '../services/api'
-import type { ImageAnalysisResponse } from '../types/analysis'
+import type { AIImageAnalysisResponse } from '../types/analysis'
 
 interface AnalysisModule {
   title: string
@@ -55,7 +56,7 @@ const analysisModules: AnalysisModule[] = [
 export function PhotoAnalysisPage() {
   const { image, error, isLoading, selectImage, removeImage } = useImageUpload()
   const [analysisResult, setAnalysisResult] =
-    useState<ImageAnalysisResponse | null>(null)
+    useState<AIImageAnalysisResponse | null>(null)
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const analysisRequestRef = useRef(0)
@@ -122,9 +123,7 @@ export function PhotoAnalysisPage() {
     if (!image) return 'Awaiting photo'
     if (isAnalyzing) return 'Processing'
     if (analysisResult) {
-      return title === 'Scene Recognition' || title === 'Composition Analysis'
-        ? 'AI phase pending'
-        : 'Measured'
+      return title === 'Image Quality' ? 'Measured' : 'AI analyzed'
     }
     return 'Ready to analyze'
   }
@@ -134,7 +133,7 @@ export function PhotoAnalysisPage() {
       <PageHeader
         eyebrow="Photo Analysis"
         title="Read the photograph, not just the pixels"
-        description="Upload one image for objective OpenCV measurements and photographic EXIF inspection. Files are processed in memory and are not retained by the server."
+        description="Combine objective OpenCV measurements and EXIF with Gemini visual interpretation. Files are processed in memory and are not retained by the server."
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,0.7fr)]">
@@ -170,7 +169,7 @@ export function PhotoAnalysisPage() {
                   Analysis workspace
                 </h2>
                 <p className="mt-1.5 text-xs leading-5 text-muted">
-                  Objective measurements are computed locally by the backend.
+                  Objective metrics and Gemini visual analysis remain clearly separated.
                 </p>
               </div>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-hover">
@@ -229,22 +228,31 @@ export function PhotoAnalysisPage() {
               ) : (
                 <Sparkles size={16} />
               )}
-              {isAnalyzing ? 'Analyzing pixels & metadata…' : 'Analyze Photo'}
+              {isAnalyzing
+                ? 'Analyzing photo with Gemini…'
+                : analysisError
+                  ? 'Retry Analysis'
+                  : 'Analyze Photo'}
             </button>
             <p className="mt-3 text-center text-[11px] leading-5 text-[#777982]">
               {isAnalyzing
-                ? 'Validating the image, reading EXIF, and computing OpenCV metrics.'
+                ? 'Validating the image, computing objective metrics, then requesting one Gemini analysis.'
                 : analysisResult
-                  ? 'Analysis complete. Results below are computed from this image.'
+                  ? `Analysis complete with ${analysisResult.model}.`
                   : image
-                    ? 'Ready for objective analysis. No AI commentary is generated.'
+                    ? 'Ready for one online visual analysis request.'
                     : 'Upload a supported photo to enable analysis.'}
             </p>
           </div>
         </aside>
       </div>
 
-      {analysisResult && <AnalysisResults result={analysisResult} />}
+      {analysisResult && (
+        <>
+          <AICritiqueResults result={analysisResult} />
+          <AnalysisResults result={analysisResult} />
+        </>
+      )}
     </div>
   )
 }

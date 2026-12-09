@@ -2,6 +2,23 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.errors import PublicAPIError
+
+
+async def public_api_error_handler(
+    _request: Request,
+    exc: PublicAPIError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+            }
+        },
+    )
+
 
 async def http_exception_handler(
     _request: Request,
@@ -34,6 +51,10 @@ async def unhandled_exception_handler(
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(
+        PublicAPIError,
+        public_api_error_handler,  # type: ignore[arg-type]
+    )
     app.add_exception_handler(
         StarletteHTTPException,
         http_exception_handler,  # type: ignore[arg-type]

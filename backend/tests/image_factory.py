@@ -18,7 +18,7 @@ def make_image_bytes(
     return output.getvalue()
 
 
-def make_camera_exif(*, orientation: int = 1) -> Image.Exif:
+def make_camera_exif(*, orientation: int = 1, iso: int = 200) -> Image.Exif:
     exif = Image.Exif()
     exif[274] = orientation
     exif[271] = "PhotoMind Camera Co."
@@ -27,6 +27,6 @@ def make_camera_exif(*, orientation: int = 1) -> Image.Exif:
     exif[37386] = TiffImagePlugin.IFDRational(50, 1)
     exif[33437] = TiffImagePlugin.IFDRational(28, 10)
     exif[33434] = TiffImagePlugin.IFDRational(1, 125)
-    exif[34855] = 200
+    exif[34855] = iso
     exif[36867] = "2026:12:08 15:00:00"
     return exif

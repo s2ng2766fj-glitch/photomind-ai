@@ -31,6 +31,7 @@ FORMAT_CONTENT_TYPES = {
 MAX_DECODED_PIXELS = 50_000_000
 SHADOW_THRESHOLD = 30
 HIGHLIGHT_THRESHOLD = 225
+GEMINI_IMAGE_MAX_EDGE = 2048
 
 
 class ImageAnalysisError(Exception):
@@ -345,3 +346,26 @@ def analyze_image_bytes(
         exif=exif_metadata,
         warnings=analysis_warnings,
     )
+
+
+def prepare_gemini_image(data: bytes, *, max_edge: int = GEMINI_IMAGE_MAX_EDGE) -> bytes:
+    """Create an orientation-corrected, bounded JPEG copy for inline model input."""
+    if not data:
+        raise ImageAnalysisError("The uploaded file is empty.")
+
+    detected_format = _verify_image(data)
+    rgb_image, _, _, _ = _prepare_rgb_image(data, detected_format)
+    try:
+        prepared = rgb_image.copy()
+        prepared.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        prepared.save(
+            output,
+            format="JPEG",
+            quality=90,
+            optimize=True,
+            progressive=True,
+        )
+        return output.getvalue()
+    finally:
+        rgb_image.close()

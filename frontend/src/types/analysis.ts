@@ -67,3 +67,54 @@ export interface ImageAnalysisResponse {
   exif: ExifMetadata
   warnings: string[]
 }
+
+export interface ImprovementSuggestion {
+  problem: string
+  recommendation: string
+  reason: string
+}
+
+export interface AIPhotographyAnalysis {
+  scene: {
+    category: string
+    description: string
+    main_subjects: string[]
+    uncertainty_note: string | null
+  }
+  composition: {
+    summary: string
+    strengths: string[]
+    issues: string[]
+    suggestions: ImprovementSuggestion[]
+  }
+  lighting: {
+    summary: string
+    observations: string[]
+    suggestions: ImprovementSuggestion[]
+  }
+  color_analysis: {
+    summary: string
+    dominant_colors: string[]
+    color_temperature: string
+    observations: string[]
+  }
+  photography_style: {
+    style: string
+    characteristics: string[]
+    possible_intent: string
+  }
+  overall_review: {
+    title: string
+    summary: string
+    strengths: string[]
+    weaknesses: string[]
+    final_advice: ImprovementSuggestion[]
+  }
+}
+
+export interface AIImageAnalysisResponse extends ImageAnalysisResponse {
+  ai_analysis: AIPhotographyAnalysis
+  model: string
+  analysis_status: 'complete'
+  elapsed_ms: number
+}
