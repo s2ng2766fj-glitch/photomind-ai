@@ -15,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import PublicAPIError
 from app.schemas.ai_analysis import AIPhotographyAnalysis
 from app.schemas.analysis import ImageAnalysisResponse
+from app.services.analysis_context import build_analysis_context
 
 logger = logging.getLogger(__name__)
 
@@ -24,41 +25,6 @@ class GeminiAnalysisResult:
     analysis: AIPhotographyAnalysis
     model: str
     elapsed_ms: int
-
-
-def _histogram_percentile(histogram: list[int], percentile: float) -> int:
-    total = sum(histogram)
-    if total <= 0:
-        return 0
-    target = total * percentile
-    cumulative = 0
-    for index, count in enumerate(histogram):
-        cumulative += count
-        if cumulative >= target:
-            return index
-    return 255
-
-
-def build_analysis_context(metrics: ImageAnalysisResponse) -> dict[str, object]:
-    histogram = metrics.exposure.histogram
-    histogram_summary = {
-        "p10": _histogram_percentile(histogram, 0.10),
-        "median": _histogram_percentile(histogram, 0.50),
-        "p90": _histogram_percentile(histogram, 0.90),
-        "peak_bin": max(range(len(histogram)), key=histogram.__getitem__),
-    }
-    return {
-        "image_info": metrics.image_info.model_dump(),
-        "exposure": {
-            **metrics.exposure.model_dump(exclude={"histogram"}),
-            "histogram_summary": histogram_summary,
-        },
-        "contrast": metrics.contrast.model_dump(),
-        "sharpness": metrics.sharpness.model_dump(),
-        "color": metrics.color.model_dump(),
-        "exif": metrics.exif.model_dump(),
-        "processing_warnings": metrics.warnings,
-    }
 
 
 def build_analysis_prompt(metrics: ImageAnalysisResponse) -> str:

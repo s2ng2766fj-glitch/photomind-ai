@@ -31,7 +31,7 @@ FORMAT_CONTENT_TYPES = {
 MAX_DECODED_PIXELS = 50_000_000
 SHADOW_THRESHOLD = 30
 HIGHLIGHT_THRESHOLD = 225
-GEMINI_IMAGE_MAX_EDGE = 2048
+VISION_IMAGE_MAX_EDGE = 2048
 
 
 class ImageAnalysisError(Exception):
@@ -348,7 +348,7 @@ def analyze_image_bytes(
     )
 
 
-def prepare_gemini_image(data: bytes, *, max_edge: int = GEMINI_IMAGE_MAX_EDGE) -> bytes:
+def prepare_vision_image(data: bytes, *, max_edge: int = VISION_IMAGE_MAX_EDGE) -> bytes:
     """Create an orientation-corrected, bounded JPEG copy for inline model input."""
     if not data:
         raise ImageAnalysisError("The uploaded file is empty.")

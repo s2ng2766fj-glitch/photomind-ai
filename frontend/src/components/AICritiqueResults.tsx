@@ -91,7 +91,7 @@ export function AICritiqueResults({ result }: AICritiqueResultsProps) {
     <section className="mt-10 border-t border-line pt-8" aria-live="polite">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="pm-kicker">Gemini visual analysis</p>
+          <p className="pm-kicker">Zhipu visual critique</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
             {analysis.overall_review.title}
           </h2>

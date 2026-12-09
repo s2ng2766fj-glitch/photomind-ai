@@ -16,6 +16,7 @@ interface ImageUploadPanelProps {
   onSelect: (file: File) => Promise<void>
   onRemove: () => void
   minHeightClass?: string
+  compact?: boolean
 }
 
 function formatFileSize(bytes: number): string {
@@ -30,6 +31,7 @@ export function ImageUploadPanel({
   onSelect,
   onRemove,
   minHeightClass = 'min-h-[480px]',
+  compact = false,
 }: ImageUploadPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -61,15 +63,16 @@ export function ImageUploadPanel({
 
       {image ? (
         <div
-          className={`group relative flex ${minHeightClass} overflow-hidden rounded-2xl border border-line bg-[#0b0c0e]`}
+          className={`group relative flex ${compact ? 'min-h-24' : minHeightClass} overflow-hidden rounded-2xl border border-line bg-[#0b0c0e]`}
         >
-          <img
+          {!compact && <img
             src={image.previewUrl}
             alt={`Preview of ${image.file.name}`}
             className="h-full max-h-[680px] w-full object-contain"
-          />
+          />}
 
-          <div className="absolute right-3 top-3 flex gap-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+          <div className="absolute right-3 top-3 flex gap-2 opacity-100 transition"
+            style={compact ? { opacity: 1 } : undefined}>
             <button
               type="button"
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/15 bg-black/65 px-3 text-xs font-medium text-white backdrop-blur transition hover:bg-black/85"

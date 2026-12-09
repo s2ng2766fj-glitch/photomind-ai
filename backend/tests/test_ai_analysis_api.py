@@ -4,32 +4,32 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import app
-from app.services.gemini_analysis import (
-    GeminiAnalysisService,
-    GeminiAnalysisResult,
-    get_gemini_analysis_service,
+from app.services.zhipu_analysis import (
+    ZhipuAnalysisService,
+    ZhipuAnalysisResult,
+    get_zhipu_analysis_service,
 )
 from tests.ai_factory import make_ai_analysis
 from tests.image_factory import make_image_bytes
 
 
-class SuccessfulGeminiService:
+class SuccessfulZhipuService:
     def __init__(self) -> None:
         self.received_image: bytes | None = None
 
     async def analyze(self, *, image_bytes: bytes, metrics):
         self.received_image = image_bytes
         assert metrics.image_info.format == "JPEG"
-        return GeminiAnalysisResult(
+        return ZhipuAnalysisResult(
             analysis=make_ai_analysis(),
-            model="gemini-3.8-flash",
+            model="glm-4.6v-flash",
             elapsed_ms=321,
         )
 
 
 def test_ai_analysis_api_returns_objective_and_ai_results() -> None:
-    fake_service = SuccessfulGeminiService()
-    app.dependency_overrides[get_gemini_analysis_service] = lambda: fake_service
+    fake_service = SuccessfulZhipuService()
+    app.dependency_overrides[get_zhipu_analysis_service] = lambda: fake_service
     try:
         with TestClient(app) as client:
             data = make_image_bytes("JPEG")
@@ -43,7 +43,7 @@ def test_ai_analysis_api_returns_objective_and_ai_results() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["analysis_status"] == "complete"
-    assert payload["model"] == "gemini-3.8-flash"
+    assert payload["model"] == "glm-4.6v-flash"
     assert payload["elapsed_ms"] == 321
     assert payload["image_info"]["format"] == "JPEG"
     assert payload["ai_analysis"]["scene"]["category"] == "静物摄影"
@@ -51,9 +51,9 @@ def test_ai_analysis_api_returns_objective_and_ai_results() -> None:
     assert fake_service.received_image.startswith(b"\xff\xd8")
 
 
-def test_ai_analysis_api_validates_image_before_gemini_call() -> None:
-    fake_service = SuccessfulGeminiService()
-    app.dependency_overrides[get_gemini_analysis_service] = lambda: fake_service
+def test_ai_analysis_api_validates_image_before_zhipu_call() -> None:
+    fake_service = SuccessfulZhipuService()
+    app.dependency_overrides[get_zhipu_analysis_service] = lambda: fake_service
     try:
         with TestClient(app) as client:
             response = client.post(
@@ -69,8 +69,8 @@ def test_ai_analysis_api_validates_image_before_gemini_call() -> None:
 
 
 def test_ai_analysis_api_does_not_use_mock_when_live_api_is_disabled() -> None:
-    disabled_service = GeminiAnalysisService(Settings())
-    app.dependency_overrides[get_gemini_analysis_service] = lambda: disabled_service
+    disabled_service = ZhipuAnalysisService(Settings())
+    app.dependency_overrides[get_zhipu_analysis_service] = lambda: disabled_service
     try:
         with TestClient(app) as client:
             data = make_image_bytes("JPEG")
@@ -84,10 +84,7 @@ def test_ai_analysis_api_does_not_use_mock_when_live_api_is_disabled() -> None:
     assert response.status_code == 503
     assert response.json() == {
         "error": {
-            "code": "gemini_live_api_disabled",
-            "message": (
-                "Live Gemini analysis is disabled until the final API "
-                "configuration and cost-verification stage."
-            ),
+            "code": "zhipu_live_api_disabled",
+            "message": "Live Zhipu analysis is disabled.",
         }
     }

@@ -143,7 +143,7 @@ export function PhotoAnalysisPage() {
         eyebrow="Photo Analysis"
         title="Read the photograph, not just the pixels"
         description={aiAnalysisEnabled
-          ? 'Combine objective OpenCV measurements and EXIF with Gemini visual interpretation. Files are processed in memory and are not retained by the server.'
+          ? 'Combine OpenCV measurements and EXIF with Zhipu visual analysis. AI analysis sends a resized photo and analysis data to Zhipu.'
           : 'Explore objective OpenCV measurements and EXIF metadata. Uploaded photos are processed in memory and are not retained by the server.'}
       />
 
@@ -181,7 +181,7 @@ export function PhotoAnalysisPage() {
                 </h2>
                 <p className="mt-1.5 text-xs leading-5 text-muted">
                   {aiAnalysisEnabled
-                    ? 'Objective metrics and Gemini visual analysis remain clearly separated.'
+                    ? 'Objective metrics and AI visual critique remain clearly separated.'
                     : 'Objective image metrics are available. AI visual analysis is currently disabled.'}
                 </p>
               </div>
@@ -242,7 +242,7 @@ export function PhotoAnalysisPage() {
                 <Sparkles size={16} />
               )}
               {isAnalyzing
-                ? aiAnalysisEnabled ? 'Analyzing photo with Gemini…' : 'Analyzing photo…'
+                ? aiAnalysisEnabled ? 'Analyzing photo with Zhipu…' : 'Analyzing photo…'
                 : analysisError
                   ? 'Retry Analysis'
                   : 'Analyze Photo'}
@@ -250,7 +250,7 @@ export function PhotoAnalysisPage() {
             <p className="mt-3 text-center text-[11px] leading-5 text-[#777982]">
               {isAnalyzing
                 ? aiAnalysisEnabled
-                  ? 'Validating the image, computing objective metrics, then requesting one Gemini analysis.'
+                  ? 'Validating the image, computing objective metrics, then requesting one Zhipu analysis.'
                   : 'Validating the image and computing objective metrics.'
                 : analysisResult
                   ? isAIResult(analysisResult)

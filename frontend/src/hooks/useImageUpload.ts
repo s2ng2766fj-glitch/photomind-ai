@@ -82,7 +82,9 @@ export function useImageUpload(): ImageUploadState {
       setImage({ file, previewUrl, ...dimensions })
     } catch {
       URL.revokeObjectURL(previewUrl)
-      setError('This image could not be opened. Try another file.')
+      if (requestId === requestIdRef.current) {
+        setError('This image could not be opened. Try another file.')
+      }
     } finally {
       if (requestId === requestIdRef.current) {
         setIsLoading(false)

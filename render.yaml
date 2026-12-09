@@ -2,15 +2,20 @@ services:
   - type: web
     name: photomind-ai-backend
     runtime: python
-    plan: free
+    plan: starter
+    numInstances: 1
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-proxy-headers
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.7
       - key: CORS_ORIGINS
         value: https://s2ng2766fj-glitch.github.io
-      - key: GEMINI_LIVE_API_ENABLED
+      - key: ZHIPU_LIVE_API_ENABLED
         value: 'false'
+      - key: REDIS_URL
+        sync: false
+      - key: TRUSTED_PROXY_CIDRS
+        sync: false

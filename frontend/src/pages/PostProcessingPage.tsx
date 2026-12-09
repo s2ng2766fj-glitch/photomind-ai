@@ -2,18 +2,18 @@ import {
   AlertTriangle,
   Check,
   Download,
-  ImageIcon,
   LoaderCircle,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
-  WandSparkles,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BeforeAfterPreview } from '../components/BeforeAfterPreview'
 import { ImageUploadPanel } from '../components/ImageUploadPanel'
 import { PageHeader } from '../components/PageHeader'
 import { ParameterSlider } from '../components/ParameterSlider'
 import { useImageUpload } from '../hooks/useImageUpload'
+import { manualGroups } from '../services/manualParameters'
 import { ApiRequestError } from '../services/api'
 import { getPostProcessingRecommendation } from '../services/recommendations'
 import type {
@@ -23,6 +23,8 @@ import type {
   PostProcessingRecommendation,
   RecommendationSource,
 } from '../types/recommendations'
+
+type CurrentValues = Partial<Record<LightroomParameterId, number>>
 
 const presets = ['Neutral', 'Clean Color', 'Cinematic', 'Monochrome']
 
@@ -148,7 +150,8 @@ function RecommendationParameter({
 
 export function PostProcessingPage() {
   const { image, error, isLoading, selectImage, removeImage } = useImageUpload()
-  const [recommendation, setRecommendation] =
+  const [currentValues, setCurrentValues] = useState<CurrentValues>({})
+  const [suggestions, setRecommendation] =
     useState<PostProcessingRecommendation | null>(null)
   const [recommendationError, setRecommendationError] = useState<string | null>(
     null,
@@ -158,7 +161,23 @@ export function PostProcessingPage() {
   const requestIdRef = useRef(0)
   const abortControllerRef = useRef<AbortController | null>(null)
 
+  const recommendation = useMemo(() => suggestions && ({
+    ...suggestions,
+    parameters: suggestions.parameters.map((parameter) => ({
+      ...parameter,
+      current_value: currentValues[parameter.parameter_id] ?? parameter.original_value,
+    })),
+  }), [suggestions, currentValues])
+
+  const previewParameters = useMemo(() => recommendation?.parameters
+    ?? manualGroups.flatMap(({ sliders }) => sliders.map(([parameter_id]) => ({
+      parameter_id,
+      original_value: 0,
+      current_value: currentValues[parameter_id] ?? 0,
+    }))), [recommendation, currentValues])
+
   const clearRecommendation = () => {
+    setCurrentValues({})
     requestIdRef.current += 1
     abortControllerRef.current?.abort()
     abortControllerRef.current = null
@@ -186,7 +205,6 @@ export function PostProcessingPage() {
     const controller = new AbortController()
     abortControllerRef.current?.abort()
     abortControllerRef.current = controller
-    setRecommendation(null)
     setRecommendationError(null)
     setIsRecommending(true)
 
@@ -220,79 +238,18 @@ export function PostProcessingPage() {
   }, [])
 
   const updateParameter = (parameterId: LightroomParameterId, value: number) => {
-    setRecommendation((current) =>
-      current
-        ? {
-            ...current,
-            parameters: current.parameters.map((parameter) =>
-              parameter.parameter_id === parameterId
-                ? { ...parameter, current_value: value }
-                : parameter,
-            ),
-          }
-        : current,
-    )
-  }
-
-  const applyParameter = (parameterId: LightroomParameterId) => {
-    setRecommendation((current) =>
-      current
-        ? {
-            ...current,
-            parameters: current.parameters.map((parameter) =>
-              parameter.parameter_id === parameterId
-                ? {
-                    ...parameter,
-                    current_value: parameter.recommended_value,
-                  }
-                : parameter,
-            ),
-          }
-        : current,
-    )
-  }
-
-  const resetParameter = (parameterId: LightroomParameterId) => {
-    setRecommendation((current) =>
-      current
-        ? {
-            ...current,
-            parameters: current.parameters.map((parameter) =>
-              parameter.parameter_id === parameterId
-                ? { ...parameter, current_value: parameter.original_value }
-                : parameter,
-            ),
-          }
-        : current,
-    )
+    setCurrentValues((current) => ({ ...current, [parameterId]: value }))
   }
 
   const applyAllSuggestions = () => {
-    setRecommendation((current) =>
-      current
-        ? {
-            ...current,
-            parameters: current.parameters.map((parameter) => ({
-              ...parameter,
-              current_value: parameter.recommended_value,
-            })),
-          }
-        : current,
-    )
+    if (!recommendation) return
+    setCurrentValues(Object.fromEntries(recommendation.parameters.map((parameter) => [
+      parameter.parameter_id, parameter.recommended_value,
+    ])))
   }
 
   const resetAllParameters = () => {
-    setRecommendation((current) =>
-      current
-        ? {
-            ...current,
-            parameters: current.parameters.map((parameter) => ({
-              ...parameter,
-              current_value: parameter.original_value,
-            })),
-          }
-        : current,
-    )
+    setCurrentValues({})
     setSelectedPreset('Neutral')
   }
 
@@ -314,14 +271,14 @@ export function PostProcessingPage() {
   const allParametersOriginal =
     recommendation?.parameters.every(
       (parameter) => parameter.current_value === parameter.original_value,
-    ) ?? true
+    ) ?? Object.values(currentValues).every((value) => value === 0)
 
   return (
     <div className="mx-auto max-w-[1600px]">
       <PageHeader
         eyebrow="Post-processing Studio"
         title="Shape the edit with precision"
-        description="Generate conservative Lightroom starting points from objective image metrics, then keep full manual control. No AI call, rendering, or XMP export occurs in this phase."
+        description="Generate conservative Lightroom starting points from objective image metrics, then keep full manual control. Preview edits locally in your browser using the current parameters."
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_440px]">
@@ -337,7 +294,7 @@ export function PostProcessingPage() {
                 </p>
               </div>
               <span className="rounded-full border border-line px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-[#858790]">
-                Original only
+                Source image
               </span>
             </div>
             <ImageUploadPanel
@@ -346,7 +303,8 @@ export function PostProcessingPage() {
               isLoading={isLoading}
               onSelect={handleSelect}
               onRemove={handleRemove}
-              minHeightClass="min-h-[390px] lg:min-h-[480px]"
+              minHeightClass="min-h-[240px]"
+              compact={Boolean(image)}
             />
           </section>
 
@@ -356,47 +314,13 @@ export function PostProcessingPage() {
                 Original / effect comparison
               </h2>
               <p className="mt-1 text-xs text-muted">
-                Effect rendering will be connected in Phase 6.
+                Browser canvas preview · based on original image
               </p>
             </div>
-            <div className="grid gap-px bg-line sm:grid-cols-2">
-              <div className="flex min-h-56 flex-col bg-[#151619]">
-                <span className="border-b border-line px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#858790]">
-                  Original
-                </span>
-                <div className="flex flex-1 items-center justify-center p-4">
-                  {image ? (
-                    <img
-                      src={image.previewUrl}
-                      alt="Original comparison preview"
-                      className="max-h-72 w-full object-contain"
-                    />
-                  ) : (
-                    <div className="text-center text-[#696b73]">
-                      <ImageIcon size={24} className="mx-auto" />
-                      <p className="mt-3 text-xs">Upload a photo to compare</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="flex min-h-56 flex-col bg-[#151619]">
-                <span className="border-b border-line px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#858790]">
-                  Effect preview
-                </span>
-                <div className="flex flex-1 items-center justify-center p-6 text-center">
-                  <div className="max-w-xs text-[#696b73]">
-                    <WandSparkles size={24} className="mx-auto" />
-                    <p className="mt-3 text-xs font-medium text-[#9a9ca4]">
-                      Preview renderer not connected
-                    </p>
-                    <p className="mt-1.5 text-[11px] leading-5">
-                      Parameter changes do not alter the uploaded image in this
-                      phase.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <BeforeAfterPreview key={image?.previewUrl ?? 'empty'}
+              image={image}
+              parameters={previewParameters}
+              onRestore={resetAllParameters} />
           </section>
 
           {recommendation && (
@@ -519,15 +443,34 @@ export function PostProcessingPage() {
           </div>
 
           {!recommendation ? (
-            <div className="px-6 py-12 text-center">
+            image ? (
+              <div className="px-5 py-4 xl:max-h-[calc(100vh-330px)] xl:overflow-y-auto">
+                <button type="button" className="pm-button-secondary" disabled={allParametersOriginal} onClick={resetAllParameters}>
+                  <RotateCcw size={13} /> Reset all
+                </button>
+                {manualGroups.map(({ name, sliders }) => (
+                  <section key={name} className="mt-4 border-t border-line pt-4">
+                    <h3 className="text-xs font-medium text-muted">{name}</h3>
+                    {sliders.map(([id, label, min = -100, max = 100, step = 1]) => {
+                      const value = currentValues[id] ?? 0
+                      return (
+                        <ParameterSlider
+                          key={id} label={label} value={value} min={min} max={max} step={step}
+                          displayValue={formatParameterValue(value, id === 'exposure' ? 'ev' : 'relative_scale')}
+                          onChange={(next) => updateParameter(id, next)}
+                        />
+                      )
+                    })}
+                  </section>
+                ))}
+              </div>
+            ) : <div className="px-6 py-12 text-center">
               <SlidersHorizontal size={24} className="mx-auto text-[#5f6169]" />
               <p className="mt-4 text-sm font-medium text-[#b8b9bf]">
-                {image ? 'Ready for offline analysis' : 'Upload a photo first'}
+                Upload a photo first
               </p>
               <p className="mt-2 text-xs leading-5 text-[#73757d]">
-                {image
-                  ? 'Generate conservative starting values from OpenCV and EXIF. No Gemini request will be made.'
-                  : 'Parameters remain empty until real image metrics are available.'}
+                Upload a supported image to start editing.
               </p>
             </div>
           ) : (
@@ -587,10 +530,10 @@ export function PostProcessingPage() {
                             updateParameter(parameter.parameter_id, value)
                           }
                           onApply={() =>
-                            applyParameter(parameter.parameter_id)
+                            updateParameter(parameter.parameter_id, parameter.recommended_value)
                           }
                           onReset={() =>
-                            resetParameter(parameter.parameter_id)
+                            updateParameter(parameter.parameter_id, parameter.original_value)
                           }
                         />
                       ))}
@@ -606,10 +549,10 @@ export function PostProcessingPage() {
               type="button"
               className="pm-button-secondary w-full"
               disabled
-              title="XMP export is reserved for Phase 7"
+              title="XMP export is outside the frozen feature scope"
             >
               <Download size={16} />
-              Export XMP · Phase 7
+              Export XMP · Unavailable
             </button>
             <p className="mt-3 text-center text-[11px] leading-5 text-[#777982]">
               XMP field IDs are prepared, but no file is generated.

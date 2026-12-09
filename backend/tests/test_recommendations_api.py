@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.gemini_analysis import GeminiAnalysisService
+from app.services.zhipu_analysis import ZhipuAnalysisService
 from tests.image_factory import make_image_bytes
 
 
@@ -19,11 +20,12 @@ def parameter_value(payload: dict, parameter_id: str) -> float:
     return parameter["recommended_value"]
 
 
-def test_recommendations_api_is_rule_based_and_never_calls_gemini(monkeypatch) -> None:
+def test_recommendations_api_is_rule_based_and_never_calls_vision_provider(monkeypatch) -> None:
     async def fail_if_called(*_args, **_kwargs):
-        raise AssertionError("Gemini must not be called by the recommendation endpoint")
+        raise AssertionError("Vision providers must not be called by the recommendation endpoint")
 
     monkeypatch.setattr(GeminiAnalysisService, "analyze", fail_if_called)
+    monkeypatch.setattr(ZhipuAnalysisService, "analyze", fail_if_called)
     with TestClient(app) as client:
         response = post_recommendation(
             client,

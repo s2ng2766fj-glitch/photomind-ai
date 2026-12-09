@@ -1,7 +1,9 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
+from app.core.concurrency import require_analysis_slot
+from app.core.rate_limit import limit_image_analysis
 from app.schemas.analysis import ImageAnalysisResponse
 from app.services.image_analysis import ImageAnalysisError, analyze_image_bytes
 
@@ -40,6 +42,8 @@ async def read_upload_with_limit(file: UploadFile, max_size_bytes: int) -> bytes
 )
 async def analyze_photo(
     file: UploadFile = File(description="JPG, JPEG, PNG, or WEBP photograph"),
+    _slot: None = Depends(require_analysis_slot),
+    _rate_limit: None = Depends(limit_image_analysis),
 ) -> ImageAnalysisResponse:
     if file.content_type not in SUPPORTED_MEDIA_TYPES:
         raise HTTPException(

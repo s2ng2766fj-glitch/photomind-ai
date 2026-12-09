@@ -17,6 +17,7 @@ async def public_api_error_handler(
                 "message": exc.message,
             }
         },
+        headers=exc.headers,
     )
 
 

@@ -1,31 +1,36 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 from app.api.routes.analysis import SUPPORTED_MEDIA_TYPES, read_upload_with_limit
 from app.core.config import get_settings
+from app.core.concurrency import require_ai_slot
+from app.core.rate_limit import limit_ai_analysis, reserve_ai_daily_quota
 from app.schemas.ai_analysis import AIImageAnalysisResponse
-from app.services.gemini_analysis import (
-    GeminiAnalysisService,
-    get_gemini_analysis_service,
+from app.services.zhipu_analysis import (
+    ZhipuAnalysisService,
+    get_zhipu_analysis_service,
 )
 from app.services.image_analysis import (
     ImageAnalysisError,
     analyze_image_bytes,
-    prepare_gemini_image,
+    prepare_vision_image,
 )
 
-router = APIRouter(tags=["analysis", "gemini"])
+router = APIRouter(tags=["analysis", "zhipu"])
 
 
 @router.post(
     "/analysis/ai",
     response_model=AIImageAnalysisResponse,
     status_code=status.HTTP_200_OK,
-    summary="Analyze a photograph with OpenCV and Gemini vision",
+    summary="Analyze a photograph with OpenCV and Zhipu vision",
 )
 async def analyze_photo_with_ai(
+    request: Request,
     file: UploadFile = File(description="JPG, JPEG, PNG, or WEBP photograph"),
-    gemini_service: GeminiAnalysisService = Depends(get_gemini_analysis_service),
+    _slot: None = Depends(require_ai_slot),
+    _rate_limit: None = Depends(limit_ai_analysis),
+    zhipu_service: ZhipuAnalysisService = Depends(get_zhipu_analysis_service),
 ) -> AIImageAnalysisResponse:
     if file.content_type not in SUPPORTED_MEDIA_TYPES:
         raise HTTPException(
@@ -50,8 +55,12 @@ async def analyze_photo_with_ai(
             filename=file.filename,
             declared_content_type=file.content_type,
         )
-        inline_image = await run_in_threadpool(prepare_gemini_image, data)
-        ai_result = await gemini_service.analyze(
+        inline_image = await run_in_threadpool(prepare_vision_image, data)
+        if settings.zhipu_live_api_enabled:
+            # Reserve the per-IP and global daily budgets atomically immediately
+            # before the one-and-only upstream attempt. Never refund failed calls.
+            await reserve_ai_daily_quota(request)
+        ai_result = await zhipu_service.analyze(
             image_bytes=inline_image,
             metrics=objective_analysis,
         )
