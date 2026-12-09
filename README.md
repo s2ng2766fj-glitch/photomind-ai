@@ -89,7 +89,11 @@ npm run preview
 
 仓库包含 `.github/workflows/deploy-pages.yml`。推送到 `main` 后，GitHub Actions 会构建 `frontend` 并将静态文件发布到 GitHub Pages。前端使用 Hash Router，因此各页面可通过 `/#/analysis`、`/#/studio` 等地址直接访问和刷新。
 
-GitHub Pages 只托管静态前端，不运行 FastAPI。公开页面可以浏览工作台和本地交互界面，但健康检查、OpenCV/EXIF 分析及规则参数建议等 `/api/*` 功能，需要将 `backend` 另行部署后再配置公开 API 地址。当前静态部署不会启用 Gemini，也不会产生 AI API 调用或费用。
+公开入口为 [PhotoMind AI](https://s2ng2766fj-glitch.github.io/photomind-ai/)。GitHub Pages 托管前端，Render 免费实例运行 FastAPI，提供健康检查、OpenCV 与 EXIF 分析及后期规则建议。免费实例休眠后，首次请求可能需要约一分钟唤醒。
+
+GitHub Actions 仓库变量 `VITE_API_BASE_URL` 的值为 `https://photomind-ai-backend.onrender.com/api`。Render 的 `CORS_ORIGINS` 设为 `https://s2ng2766fj-glitch.github.io`。工作流在前端构建时读取 API 地址，更改地址后需重新发布。`render.yaml` 记录了后端部署配置。
+
+公开站点默认使用 `/api/analysis`，展示客观测量。Gemini 实时分析处于关闭状态。
 
 ## 后端安装和启动
 

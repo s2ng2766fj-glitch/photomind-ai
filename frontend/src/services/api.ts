@@ -1,4 +1,4 @@
-const API_BASE_PATH = '/api'
+const API_BASE_PATH = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 interface ErrorPayload {
   error?: {

@@ -17,7 +17,13 @@ import { PageHeader } from '../components/PageHeader'
 import { useImageUpload } from '../hooks/useImageUpload'
 import { analyzePhoto } from '../services/analysis'
 import { ApiRequestError } from '../services/api'
-import type { AIImageAnalysisResponse } from '../types/analysis'
+import type { AIImageAnalysisResponse, ImageAnalysisResponse } from '../types/analysis'
+
+const aiAnalysisEnabled = import.meta.env.VITE_ENABLE_AI_ANALYSIS === 'true'
+
+function isAIResult(result: ImageAnalysisResponse): result is AIImageAnalysisResponse {
+  return 'ai_analysis' in result
+}
 
 interface AnalysisModule {
   title: string
@@ -56,7 +62,7 @@ const analysisModules: AnalysisModule[] = [
 export function PhotoAnalysisPage() {
   const { image, error, isLoading, selectImage, removeImage } = useImageUpload()
   const [analysisResult, setAnalysisResult] =
-    useState<AIImageAnalysisResponse | null>(null)
+    useState<ImageAnalysisResponse | null>(null)
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const analysisRequestRef = useRef(0)
@@ -120,10 +126,13 @@ export function PhotoAnalysisPage() {
   }, [])
 
   const getModuleStatus = (title: string) => {
+    if (!aiAnalysisEnabled && (title === 'Scene Recognition' || title === 'Composition Analysis')) {
+      return 'Unavailable'
+    }
     if (!image) return 'Awaiting photo'
     if (isAnalyzing) return 'Processing'
     if (analysisResult) {
-      return title === 'Image Quality' ? 'Measured' : 'AI analyzed'
+      return isAIResult(analysisResult) && title !== 'Image Quality' ? 'AI analyzed' : 'Measured'
     }
     return 'Ready to analyze'
   }
@@ -133,7 +142,9 @@ export function PhotoAnalysisPage() {
       <PageHeader
         eyebrow="Photo Analysis"
         title="Read the photograph, not just the pixels"
-        description="Combine objective OpenCV measurements and EXIF with Gemini visual interpretation. Files are processed in memory and are not retained by the server."
+        description={aiAnalysisEnabled
+          ? 'Combine objective OpenCV measurements and EXIF with Gemini visual interpretation. Files are processed in memory and are not retained by the server.'
+          : 'Explore objective OpenCV measurements and EXIF metadata. Uploaded photos are processed in memory and are not retained by the server.'}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,0.7fr)]">
@@ -169,7 +180,9 @@ export function PhotoAnalysisPage() {
                   Analysis workspace
                 </h2>
                 <p className="mt-1.5 text-xs leading-5 text-muted">
-                  Objective metrics and Gemini visual analysis remain clearly separated.
+                  {aiAnalysisEnabled
+                    ? 'Objective metrics and Gemini visual analysis remain clearly separated.'
+                    : 'Objective image metrics are available. AI visual analysis is currently disabled.'}
                 </p>
               </div>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-hover">
@@ -229,18 +242,22 @@ export function PhotoAnalysisPage() {
                 <Sparkles size={16} />
               )}
               {isAnalyzing
-                ? 'Analyzing photo with Gemini…'
+                ? aiAnalysisEnabled ? 'Analyzing photo with Gemini…' : 'Analyzing photo…'
                 : analysisError
                   ? 'Retry Analysis'
                   : 'Analyze Photo'}
             </button>
             <p className="mt-3 text-center text-[11px] leading-5 text-[#777982]">
               {isAnalyzing
-                ? 'Validating the image, computing objective metrics, then requesting one Gemini analysis.'
+                ? aiAnalysisEnabled
+                  ? 'Validating the image, computing objective metrics, then requesting one Gemini analysis.'
+                  : 'Validating the image and computing objective metrics.'
                 : analysisResult
-                  ? `Analysis complete with ${analysisResult.model}.`
+                  ? isAIResult(analysisResult)
+                    ? `Analysis complete with ${analysisResult.model}.`
+                    : 'Objective image analysis complete.'
                   : image
-                    ? 'Ready for one online visual analysis request.'
+                    ? aiAnalysisEnabled ? 'Ready for one online visual analysis request.' : 'Ready to analyze image metrics.'
                     : 'Upload a supported photo to enable analysis.'}
             </p>
           </div>
@@ -249,7 +266,7 @@ export function PhotoAnalysisPage() {
 
       {analysisResult && (
         <>
-          <AICritiqueResults result={analysisResult} />
+          {isAIResult(analysisResult) && <AICritiqueResults result={analysisResult} />}
           <AnalysisResults result={analysisResult} />
         </>
       )}

@@ -1,14 +1,15 @@
 import { apiRequest } from './api'
-import type { AIImageAnalysisResponse } from '../types/analysis'
+import type { AIImageAnalysisResponse, ImageAnalysisResponse } from '../types/analysis'
 
 export function analyzePhoto(
   file: File,
   signal?: AbortSignal,
-): Promise<AIImageAnalysisResponse> {
+): Promise<ImageAnalysisResponse | AIImageAnalysisResponse> {
   const formData = new FormData()
   formData.append('file', file, file.name)
 
-  return apiRequest<AIImageAnalysisResponse>('/analysis/ai', {
+  const useAI = import.meta.env.VITE_ENABLE_AI_ANALYSIS === 'true'
+  return apiRequest<ImageAnalysisResponse | AIImageAnalysisResponse>(useAI ? '/analysis/ai' : '/analysis', {
     method: 'POST',
     body: formData,
     signal,
